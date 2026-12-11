@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Radio OrtegaGZ</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #10131c;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    main {
+      width: 90%;
+      max-width: 430px;
+      padding: 28px;
+      text-align: center;
+      background: #1d2230;
+      border-radius: 20px;
+      box-sizing: border-box;
+    }
+    h1 { color: #43e5a0; }
+    p { line-height: 1.5; color: #d6d9e2; }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #record { background: #43e5a0; color: #10131c; }
+    #stop { background: #ff626c; color: white; }
+    #send { background: #777e91; color: white; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #status { margin-top: 18px; }
+    audio { width: 100%; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🎙️ Radio OrtegaGZ</h1>
+    <p>Graba tu nota de voz para la radio del canal.</p>
+    <p>Duración máxima: <strong>15 segundos</strong>.</p>
+
+    <button id="record">🔴 Grabar mi voz</button>
+    <button id="stop" disabled>⏹️ Terminar grabación</button>
+
+    <p id="timer">Tiempo: 0 segundos</p>
+    <audio id="player" controls hidden></audio>
+
+    <button id="send" disabled>📨 Enviar nota de voz</button>
+    <p id="status">Pulsa «Grabar mi voz» para empezar.</p>
+  </main>
+
+  <script>
+    const recordBtn = document.getElementById("record");
+    const stopBtn = document.getElementById("stop");
+    const sendBtn = document.getElementById("send");
+    const player = document.getElementById("player");
+    const statusText = document.getElementById("status");
+    const timerText = document.getElementById("timer");
+
+    let recorder;
+    let chunks = [];
+    let audioBlob = null;
+    let startTime = 0;
+    let timerInterval;
+
+    recordBtn.onclick = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true
+        });
+
+        chunks = [];
+        audioBlob = null;
+        player.hidden = true;
+        sendBtn.disabled = true;
+
+        recorder = new MediaRecorder(stream);
+
+        recorder.ondataavailable = event => {
+          if (event.data.size > 0) chunks.push(event.data);
+        };
+
+        recorder.onstop = () => {
+          audioBlob = new Blob(chunks, {
+            type: recorder.mimeType
+          });
+
+          player.src = URL.createObjectURL(audioBlob);
+          player.hidden = false;
+          sendBtn.disabled = false;
+          statusText.textContent =
+            "Grabación lista. Escúchala antes de continuar.";
+
+          stream.getTracks().forEach(track => track.stop());
+        };
+
+        recorder.start();
+        startTime = Date.now();
+
+        recordBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusText.textContent = "Grabando...";
+        timerText.textContent = "Tiempo: 0 segundos";
+
+        timerInterval = setInterval(() => {
+          const seconds = Math.floor((Date.now() - startTime) / 1000);
+          timerText.textContent = `Tiempo: ${seconds} segundos`;
+
+          if (seconds >= 15 && recorder.state === "recording") {
+            recorder.stop();
+            clearInterval(timerInterval);
+            recordBtn.disabled = false;
+            stopBtn.disabled = true;
+            statusText.textContent = "Has alcanzado los 15 segundos.";
+          }
+        }, 200);
+
+      } catch (error) {
+        statusText.textContent =
+          "No se pudo acceder al micrófono. Comprueba los permisos.";
+      }
+    };
+
+    stopBtn.onclick = () => {
+      if (recorder && recorder.state === "recording") {
+        recorder.stop();
+      }
+      clearInterval(timerInterval);
+      recordBtn.disabled = false;
+      stopBtn.disabled = true;
+    };
+
+    sendBtn.onclick = () => {
+      statusText.textContent =
+        "La grabación funciona, pero todavía falta conectar el envío seguro.";
+    };
+  </script>
+</body>
+</html>
